@@ -8,7 +8,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
+import android.graphics.drawable.Drawable;
 import android.util.Log;
+import android.util.LruCache;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
@@ -17,7 +19,10 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 
 public class AppListApp extends android.app.Application {
@@ -26,7 +31,7 @@ public class AppListApp extends android.app.Application {
     //
     public static String APP_VERSION = "1.0.0";
     public static String APP_NAME = "AppList";
-    public static String APP_WEB_PAGE = "https://github.com/pphome2/TxTLauncher";
+    //public static String APP_WEB_PAGE = "https://github.com/pphome2/TxTLauncher";
 
     //
     // Log üzenetekhez használható
@@ -50,9 +55,17 @@ public class AppListApp extends android.app.Application {
     public static String SETTINGS_DARK_MODE_TAG = "DarkMode";
     public static String FAVORITE_LETTER = "#";
 
+    // gesture mód beállítások
+    public static int SWIPE_MIN_DISTANCE = 30;
+    public static int SWIPE_MAX_OFF_PATH = 40;
+
+
     // beállítások alapértelmezett tartalma
     public static SharedPreferences sharedPreferences;
     public static PackageManager packageMan;
+    // Gyorsítótár az ikonoknak
+    public static final LruCache<String, Drawable> appIconCache = new LruCache<>(150);
+
 
 
     // beállítások változói
@@ -79,7 +92,7 @@ public class AppListApp extends android.app.Application {
     public static int iconSize;
     public static int iconPadding;
     public static boolean startedAndroidApp = true;
-    public static String info = APP_NAME + " " + APP_VERSION + " - " + APP_WEB_PAGE;
+    //public static String info = APP_NAME + " " + APP_VERSION + " - " + APP_WEB_PAGE;
 
 
     @Override
@@ -118,52 +131,97 @@ public class AppListApp extends android.app.Application {
             settings.apply();
         }
 
-        syslog(info);
-        syslog(getString(R.string.started_activity) + ": " + this.getClass().getSimpleName());
+        // x syslog(info);
+        // x syslog(getString(R.string.started_activity) + ": " + this.getClass().getSimpleName());
     }
-
 
 
     //
     //  Fő nézet: telepített app-ok bellvasása
     //
-    public static void generateAppList() {
-        if (startedAndroidApp) {
-            startedAndroidApp = false;
-            allApplicationsList.clear();
-            Intent intent = new Intent(Intent.ACTION_MAIN, null);
-            intent.addCategory(Intent.CATEGORY_LAUNCHER);
-            List<ResolveInfo> apps = packageMan.queryIntentActivities(intent, PackageManager.GET_META_DATA);
-            apps.sort(new ResolveInfo.DisplayNameComparator(packageMan));
-            allApplicationsList.addAll(apps);
-            allAppData = new String[apps.size()][3];
-            String appName;
-            String pkgName;
-            String[] parts;
-            String formerAppName = "";
-            String formerPkgName = "";
-            for (int i=0; i<apps.size(); i++) {
-                ResolveInfo info = apps.get(i);
-                appName = info.loadLabel(packageMan).toString();
-                pkgName= info.activityInfo.packageName;
-                parts = pkgName.split("\\.");
-                if (parts.length < 2) {
-                    pkgName = "0";
-                } else {
-                    pkgName = parts[1];
+    public static boolean generateAppList() {
+        String[][] allAppDataBackup = allAppData;
+        //if (startedAndroidApp) {
+        startedAndroidApp = false;
+        allApplicationsList.clear();
+        Intent intent = new Intent(Intent.ACTION_MAIN, null);
+        intent.addCategory(Intent.CATEGORY_LAUNCHER);
+
+        List<ResolveInfo> apps = packageMan.queryIntentActivities(intent, PackageManager.GET_META_DATA);
+
+        boolean isHungarian = "hu".equals(Locale.getDefault().getLanguage());
+        if (isHungarian) {
+            apps.sort(new Comparator<>() {
+                @Override
+                public int compare(ResolveInfo info1, ResolveInfo info2) {
+                    String s1 = info1.loadLabel(packageMan).toString();
+                    String s2 = info2.loadLabel(packageMan).toString();
+                    return compareHungarian(s1, s2);
                 }
-                if (appName.equals(formerAppName)) {
-                    appName = appName + " (" + pkgName + ")";
-                    if (i > 0) {
-                        allAppData[i - 1][0] = formerAppName + " (" + formerPkgName + ")";
+
+                private int compareHungarian(String str1, String str2) {
+                    int length = Math.min(str1.length(), str2.length());
+                    for (int i = 0; i < length; i++) {
+                        char c1 = str1.charAt(i);
+                        char c2 = str2.charAt(i);
+                        if (c1 != c2) {
+                            int pos1 = getHungarianCharIndex(c1);
+                            int pos2 = getHungarianCharIndex(c2);
+                            if (pos1 != pos2) {
+                                return Integer.compare(pos1, pos2);
+                            }
+                            return Character.compare(c1, c2);
+                        }
                     }
+                    return Integer.compare(str1.length(), str2.length());
                 }
-                formerAppName = appName;
-                formerPkgName = pkgName;
-                allAppData[i][0] = appName;
-                allAppData[i][1] = info.activityInfo.packageName;
-                allAppData[i][2] = info.activityInfo.name;
+
+                private int getHungarianCharIndex(char c) {
+                    String alphabet = "aábcdeéfghiíjklmnoóöőpqrstuúüűvwzxy";
+                    String lowerC = String.valueOf(c).toLowerCase();
+                    int index = alphabet.indexOf(lowerC);
+                    return (index != -1) ? index : 999;
+                }
+            });
+        } else {
+            apps.sort(new ResolveInfo.DisplayNameComparator(packageMan));
+        }
+
+        allApplicationsList.addAll(apps);
+        allAppData = new String[apps.size()][3];
+        String appName;
+        String pkgName;
+        String[] parts;
+        String formerAppName = "";
+        String formerPkgName = "";
+        for (int i=0; i<apps.size(); i++) {
+            ResolveInfo info = apps.get(i);
+            appName = info.loadLabel(packageMan).toString();
+            pkgName= info.activityInfo.packageName;
+            parts = pkgName.split("\\.");
+            if (parts.length < 2) {
+                pkgName = "0";
+            } else {
+                pkgName = parts[1];
             }
+            if (appName.equals(formerAppName)) {
+                appName = appName + " (" + pkgName + ")";
+                if (i > 0) {
+                    allAppData[i - 1][0] = formerAppName + " (" + formerPkgName + ")";
+                }
+            }
+            formerAppName = appName;
+            formerPkgName = pkgName;
+            allAppData[i][0] = appName;
+            allAppData[i][1] = info.activityInfo.packageName;
+            allAppData[i][2] = info.activityInfo.name;
+        }
+        //}
+        if (Arrays.deepEquals(allAppData, allAppDataBackup)) {
+            return false;
+        } else {
+            appIconCache.evictAll();
+            return true;
         }
     }
 

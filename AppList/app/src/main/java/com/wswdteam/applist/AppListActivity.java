@@ -4,10 +4,10 @@ import static android.view.View.GONE;
 import static com.wswdteam.applist.AppListApp.FAVORITE_LETTER;
 import static com.wswdteam.applist.AppListApp.FAV_APP_NUM;
 import static com.wswdteam.applist.AppListApp.SETTINGS_FAV_APP_TAG;
-import static com.wswdteam.applist.AppListApp.adaptiveIcon;
 import static com.wswdteam.applist.AppListApp.adaptiveIconColor;
 import static com.wswdteam.applist.AppListApp.allAppData;
 import static com.wswdteam.applist.AppListApp.allApplicationsList;
+import static com.wswdteam.applist.AppListApp.appIconCache;
 import static com.wswdteam.applist.AppListApp.defaultBackGroundColor;
 import static com.wswdteam.applist.AppListApp.defaultFontSize;
 import static com.wswdteam.applist.AppListApp.defaultIconColor;
@@ -19,7 +19,6 @@ import static com.wswdteam.applist.AppListApp.getSettingsMain;
 import static com.wswdteam.applist.AppListApp.runAndQuit;
 import static com.wswdteam.applist.AppListApp.setColors;
 import static com.wswdteam.applist.AppListApp.hideKeyboard;
-import static com.wswdteam.applist.AppListApp.iconPadding;
 import static com.wswdteam.applist.AppListApp.iconSize;
 import static com.wswdteam.applist.AppListApp.packageMan;
 import static com.wswdteam.applist.AppListApp.sharedPreferences;
@@ -27,17 +26,16 @@ import static com.wswdteam.applist.AppListApp.syslog;
 import static com.wswdteam.applist.AppListApp.systemMessage;
 import static com.wswdteam.applist.AppListApp.textColorMode;
 import static com.wswdteam.applist.AppListApp.startedAndroidApp;
+import static com.wswdteam.applist.IconManagement.getDrawableTxT;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
-import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AbsListView;
@@ -50,7 +48,6 @@ import android.widget.TextView;
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -95,6 +92,24 @@ public class AppListActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
+    }
+
+
+    //
+    // App lista leállítása
+    //
+    @Override
+    public void onStop() {
+        super.onStop();
+    }
+
+
+    //
+    //
+    //
+    public void onResume() {
+        super.onResume();
 
         SearchView sv = findViewById(R.id.allAppListSearch);
         sv.setQuery("", false);
@@ -117,18 +132,7 @@ public class AppListActivity extends AppCompatActivity {
 
         prepare();
         appListView();
-        syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
     }
-
-
-    //
-    // App lista leállítása
-    //
-    @Override
-    public void onStop() {
-        super.onStop();
-    }
-
 
 
     //
@@ -139,6 +143,7 @@ public class AppListActivity extends AppCompatActivity {
         // első induláskor betöltés
         generateAppList();
         getSettingsMain(this);
+        appIconCache.evictAll();
         setColors(this);
 
         // teljes háttér színe
@@ -186,11 +191,7 @@ public class AppListActivity extends AppCompatActivity {
 
         // teljes háttér színe
         ImageView iw = findViewById(R.id.settingsButton);
-        if (adaptiveIcon || textColorMode) {
-            //iw.setColorFilter(adaptiveIconColor);
-        //} else {
-            iw.setColorFilter(defaultIconColor);
-        }
+        iw.setColorFilter(defaultIconColor);
     }
 
 
@@ -202,13 +203,14 @@ public class AppListActivity extends AppCompatActivity {
     public void appListView() {
         char first = '\0';
         final ListView appTable = findViewById(R.id.allAppListTable);
-        final var adapterallapp = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, appList){
-            @Override
-            public String getItem(int position) {
-                return super.getItem(position);
+        final java.util.Map<String, ResolveInfo> appIconMap = new java.util.HashMap<>();
+        for (int i = 0; i < allAppData.length; i++) {
+            if (i < allApplicationsList.size()) {
+                appIconMap.put(allAppData[i][0], allApplicationsList.get(i));
             }
+        }
 
-            @SuppressLint("SetTextI18n")
+        final var adapterallapp = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, appList) {
             @NonNull
             @Override
             public View getView(int position, View convertView, @NonNull ViewGroup parent) {
@@ -218,83 +220,69 @@ public class AppListActivity extends AppCompatActivity {
                 if (appN != null) {
                     if (appN.isEmpty()) {
                         tvt.setText("");
-                        tvt.setCompoundDrawables(null, null, null, null);
+                        tvt.setCompoundDrawablesRelative(null, null, null, null);
                     } else {
                         if (appN.length() == 1) {
                             tvt.setTextColor(defaultLetterColor);
-                            if (appN.equals(FAVORITE_LETTER)) tvt.setText(R.string.app_favorite);
-                            else {
-                                tvt.setText(appN);
-                            }
-                            tvt.setCompoundDrawables(null, null, null, null);
+                            tvt.setText(appN);
+                            tvt.setCompoundDrawablesRelative(null, null, null, null);
                         } else {
-                            if (appN.equals(FAVORITE_LETTER)) {
-                                tvt.setTextColor(defaultLetterColor);
-                                tvt.setText(appN+"W");
-                                tvt.setCompoundDrawables(null, null, null, null);
+                            if (textColorMode) {
+                                tvt.setTextColor(adaptiveIconColor);
                             } else {
-                                if (textColorMode) {
-                                    tvt.setTextColor(adaptiveIconColor);
-                                } else {
-                                    tvt.setTextColor(defaultTextColor);
+                                tvt.setTextColor(defaultTextColor);
+                            }
+                            tvt.setText(appN);
+                            String cleanAppName = appN.trim();
+                            ResolveInfo info = appIconMap.get(cleanAppName);
+                            if (info != null) {
+                                int padding = iconSize / 2;
+                                tvt.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                                // Gyorsítótár kulcs generálása a csomagnév alapján
+                                String cacheKey = info.activityInfo.packageName;
+                                Drawable ic = appIconCache.get(cacheKey);
+                                if (ic == null) {
+                                    // Ha még nincs a memóriában, legyártjuk és elmentjük a cache-be
+                                    Drawable appI = info.loadIcon(packageMan);
+                                    ic = getDrawableTxT(row, appI, iconSize);
+                                    appIconCache.put(cacheKey, ic);
                                 }
-                                tvt.setText(appN);
-                                String appName;
-                                for (int i = 0; i < allAppData.length; i++) {
-                                    appName = allAppData[i][0];
-                                    if ((appN.equals(appName)) || (appN.equals(appName + " "))) {
-                                        int padding = iconSize / 2;
-                                        ResolveInfo info = allApplicationsList.get(i);
-                                        Drawable appI = info.loadIcon(packageMan);
-                                        Drawable ic = getDrawable(row, appI, iconSize);
-                                        tvt.setCompoundDrawablesRelative(ic, null, null, null);
-                                        tvt.setCompoundDrawablePadding(padding);
-                                    }
-                                }
+                                tvt.setCompoundDrawablesRelative(ic, null, null, null);
+                                tvt.setCompoundDrawablePadding(padding);
                             }
                         }
                     }
                 }
                 return row;
             }
-
         };
 
         final ListView letterTable = findViewById(R.id.allLetterListTable);
-        final var adapterletters = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, letterList){
-            @Override
-            public String getItem(int position) {
-                return super.getItem(position);
-            }
-
+        final var adapterletters = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, letterList) {
             @NonNull
             @Override
             public View getView(int position, View convertView, @NonNull ViewGroup parent) {
                 String appN = getItem(position);
                 View row = super.getView(position, convertView, parent);
                 TextView tvt = row.findViewById(android.R.id.text1);
-                if (appN != null) {
-                    if (!appN.isEmpty()) {
-                        if (appN.length() == 1) {
-                            tvt.setTextColor(defaultLetterColor);
-                            tvt.setText(appN);
-                            tvt.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_END);
-                            tvt.setCompoundDrawablePadding(0);
-                            ViewGroup.LayoutParams params = tvt.getLayoutParams();
-                            int totalH = parent.getHeight();
-                            if (totalH > 0) {
-                                int itemC = getCount();
-                                int goodItemHeight = (int) (48 * parent.getContext().getResources().getDisplayMetrics().density);
-                                int maxItemFit = totalH / goodItemHeight;
-                                if (itemC > maxItemFit) {
-                                    params.height = totalH / itemC;
-                                } else {
-                                    params.height = goodItemHeight;
-                                }
-                            }
-                            tvt.setLayoutParams(params);
+                if (appN != null && appN.length() == 1) {
+                    tvt.setTextColor(defaultLetterColor);
+                    tvt.setText(appN);
+                    tvt.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_END);
+                    tvt.setCompoundDrawablePadding(0);
+                    ViewGroup.LayoutParams params = tvt.getLayoutParams();
+                    int totalH = parent.getHeight();
+                    if (totalH > 0) {
+                        int itemC = getCount();
+                        int goodItemHeight = (int) (48 * parent.getContext().getResources().getDisplayMetrics().density);
+                        int maxItemFit = totalH / goodItemHeight;
+                        if (itemC > maxItemFit) {
+                            params.height = totalH / itemC;
+                        } else {
+                            params.height = goodItemHeight;
                         }
                     }
+                    tvt.setLayoutParams(params);
                 }
                 return row;
             }
@@ -455,50 +443,6 @@ public class AppListActivity extends AppCompatActivity {
         });
 
     }
-    static Drawable getDrawable(View view, Drawable appI, int iconSize) {
-        Drawable iconToDisplay;
-        if (adaptiveIcon && appI instanceof AdaptiveIconDrawable) {
-            AdaptiveIconDrawable adaptI = (AdaptiveIconDrawable) appI;
-            Drawable monoIcon = adaptI.getMonochrome();
-            if (monoIcon != null) {
-                monoIcon.mutate();
-                monoIcon.setTint(adaptiveIconColor);
-                InsetDrawable insetIcon = new InsetDrawable(monoIcon, iconPadding);
-                LayerDrawable layer = new LayerDrawable(new Drawable[]{insetIcon});
-                layer.setLayerSize(0, iconSize, iconSize);
-                iconToDisplay = layer;
-            } else {
-                iconToDisplay = getDefaultIcon(view, iconSize);
-            }
-        } else {
-            if (adaptiveIcon) {
-                iconToDisplay = getDefaultIcon(view, iconSize);
-            } else {
-                LayerDrawable layer = new LayerDrawable(new Drawable[]{appI});
-                layer.setLayerSize(0, iconSize, iconSize);
-                iconToDisplay = layer;
-            }
-        }
-        assert iconToDisplay != null;
-        iconToDisplay.setBounds(0, 0, iconSize, iconSize);
-        return iconToDisplay;
-    }
-
-
-    // Segédfüggvény a kód tisztaságáért
-    private static Drawable getDefaultIcon(View view, int iconSize) {
-        Drawable d = ContextCompat.getDrawable(view.getContext(), R.drawable.app);
-        if (d != null) {
-            d.mutate();
-            d.setTint(adaptiveIconColor);
-            d.setBounds(0, 0, iconSize, iconSize);
-            LayerDrawable layer = new LayerDrawable(new Drawable[]{d});
-            layer.setLayerSize(0, iconSize, iconSize);
-            return layer;
-        }
-        return null;
-    }
-
 
 
     //

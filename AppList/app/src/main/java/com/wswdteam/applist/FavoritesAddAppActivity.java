@@ -4,17 +4,18 @@ import static com.wswdteam.applist.AppListApp.SETTINGS_FAV_APP_TAG;
 import static com.wswdteam.applist.AppListApp.adaptiveIconColor;
 import static com.wswdteam.applist.AppListApp.allAppData;
 import static com.wswdteam.applist.AppListApp.allApplicationsList;
+import static com.wswdteam.applist.AppListApp.appIconCache;
 import static com.wswdteam.applist.AppListApp.defaultBackGroundColor;
 import static com.wswdteam.applist.AppListApp.defaultFontSize;
+import static com.wswdteam.applist.AppListApp.defaultIconColor;
 import static com.wswdteam.applist.AppListApp.defaultPlusFontSizeTitle;
-import static com.wswdteam.applist.AppListApp.defaultSelectColor;
 import static com.wswdteam.applist.AppListApp.defaultTextColor;
 import static com.wswdteam.applist.AppListApp.FAV_APP_NUM;
 import static com.wswdteam.applist.AppListApp.iconSize;
 import static com.wswdteam.applist.AppListApp.packageMan;
 import static com.wswdteam.applist.AppListApp.sharedPreferences;
-import static com.wswdteam.applist.AppListApp.syslog;
 import static com.wswdteam.applist.AppListApp.textColorMode;
+import static com.wswdteam.applist.IconManagement.getDrawableTxT;
 
 import static java.util.Collections.sort;
 
@@ -23,7 +24,9 @@ import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.util.TypedValue;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -39,7 +42,6 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.util.ArrayList;
 
-
 //
 // Kedvenc app választás
 //
@@ -47,6 +49,7 @@ public class FavoritesAddAppActivity extends AppCompatActivity {
     final ArrayList<String> appList = new ArrayList<>();
     final ArrayList<String> selApp = new ArrayList<>();
     public int selectedApp = 0;
+    private GestureDetector gestureDetector;
 
 
     @Override
@@ -60,9 +63,62 @@ public class FavoritesAddAppActivity extends AppCompatActivity {
             return insets;
         });
 
+        gestureDetector = GestureManagerMain.create(this, new GestureManagerMain.Callback() {
+            @Override
+            public void onLeft() {
+                finish();
+            }
+            @Override
+            public void onRight() {
+                finish();
+            }
+            @Override
+            public void onUp() {
+            }
+            @Override
+            public void onDown() {
+            }
+            @Override
+            public void onDoubleTap() {
+                finish();
+            }
+            @Override
+            public void onLongPress() {
+                finish();
+            }
+        });
+
         // teljes háttér színe
         getWindow().getDecorView().setBackgroundColor(defaultBackGroundColor);
+        //syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
+    }
 
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        gestureDetector.onTouchEvent(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    //
+    // Kedvenc app választás előkészítés
+    //
+    @Override
+    public void onStart() {
+        overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.enter_from_right, R.anim.exit_to_left);
+        //overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.enter_from_left, R.anim.exit_to_right);
+
+        super.onStart();
+        //syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
+    }
+
+
+
+    //
+    // Kedvenc app választás
+    //
+    @Override
+    public void onResume() {
+        super.onResume();
         TextView tv = findViewById(R.id.addFavAppTitle);
         tv.setTextColor(defaultTextColor);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, defaultFontSize + defaultPlusFontSizeTitle);
@@ -75,19 +131,6 @@ public class FavoritesAddAppActivity extends AppCompatActivity {
             tv.setGravity(Gravity.CENTER_VERTICAL);
             tv.setCompoundDrawables(appI, null, null, null);
         }
-        syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
-    }
-
-
-    //
-    // Kedvenc app választás előkészítés
-    //
-    @Override
-    public void onStart() {
-        overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.enter_from_right, R.anim.exit_to_left);
-        //overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.enter_from_left, R.anim.exit_to_right);
-        super.onStart();
-
         selApp.clear();
         String tag;
         String val;
@@ -99,15 +142,16 @@ public class FavoritesAddAppActivity extends AppCompatActivity {
             }
         }
         favListSelect();
-        syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
     }
+
 
 
     //
     // Kedvenc app választás leállítása
     //
     @Override
-    public void onStop() {
+    public void onPause() {
+        super.onPause();
         var settings = sharedPreferences.edit();
         String tag;
         sort(selApp);
@@ -120,13 +164,18 @@ public class FavoritesAddAppActivity extends AppCompatActivity {
             }
         }
         settings.apply();
+    }
 
+    //
+    // Kedvenc app választás leállítása
+    //
+    @Override
+    public void onStop() {
         super.onStop();
     }
 
-
     //
-    // Kedvencek választás lista készítése
+    // Kedvencek választás lista készítése (Cache-elve)
     //
     @SuppressLint("QueryPermissionsNeeded")
     public void favListSelect() {
@@ -151,22 +200,31 @@ public class FavoritesAddAppActivity extends AppCompatActivity {
                     } else {
                         tvt.setTextColor(defaultTextColor);
                     }
-                    int padding = iconSize / 2;
-                    ResolveInfo thisApp = allApplicationsList.get(position);
-                    Drawable appI = thisApp.loadIcon(packageMan);
-                    Drawable iconToDisplay = AppListActivity.getDrawable(row, appI, iconSize);
-                    tvt.setCompoundDrawablesRelative(iconToDisplay, null, null, null);
-                    tvt.setCompoundDrawablePadding(padding);
-                    // ! tvt.setTextSize(TypedValue.COMPLEX_UNIT_PX, defaultFontSize + defaultPlusFontSize);
+                        int padding = iconSize / 2;
+                        if (position < allApplicationsList.size()) {
+                            ResolveInfo thisApp = allApplicationsList.get(position);
+                            if (thisApp != null && thisApp.activityInfo != null) {
+                                // Gyorsítótár kulcs ellenőrzése a csomagnév alapján
+                                String cacheKey = thisApp.activityInfo.packageName;
+                                Drawable iconToDisplay = appIconCache.get(cacheKey);
+
+                                if (iconToDisplay == null) {
+                                    // Ha nincs a cache-ben, legyártjuk és eltároljuk
+                                    Drawable appI = thisApp.loadIcon(packageMan);
+                                    iconToDisplay = getDrawableTxT(row, appI, iconSize);
+                                    appIconCache.put(cacheKey, iconToDisplay);
+                                }
+
+                                tvt.setCompoundDrawablesRelative(iconToDisplay, null, null, null);
+                                tvt.setCompoundDrawablePadding(padding);
+                            }
+                        }
                     if (selApp.contains(appN)) {
-                        tvt.setBackgroundColor(defaultSelectColor);
-                    } else {
-                        tvt.setBackgroundColor(defaultBackGroundColor);
+                        tvt.setTextColor(getColor(R.color.yellow));
                     }
                 }
                 return row;
             }
-
         };
 
         for (String[] allAppDatum : allAppData) {
@@ -194,22 +252,28 @@ public class FavoritesAddAppActivity extends AppCompatActivity {
                     del = true;
                 }
             }
+            TextView it = (TextView) view;
             if (del) {
                 selApp.remove(pos);
-                view.setBackgroundColor(defaultBackGroundColor);
+                //view.setBackgroundColor(defaultBackGroundColor);
+                if (textColorMode) {
+                    it.setTextColor(adaptiveIconColor);
+                } else {
+                    it.setTextColor(defaultIconColor);
+                }
                 selectedApp--;
             } else {
                 selApp.add(iname);
-                view.setBackgroundColor(defaultSelectColor);
+                //view.setBackgroundColor(defaultSelectColor);
+                it.setTextColor(getColor(R.color.yellow));
                 selectedApp++;
             }
             TextView tv = findViewById(R.id.addFavAppInfo);
             String st1 = FAV_APP_NUM + " / " + selectedApp;
             tv.setText(st1);
-            // - String selectedP = (String) (appTable.getItemAtPosition(position));
-            // - syslog(selectedP);
         });
     }
+
 
 
     //

@@ -10,9 +10,7 @@ import static com.wswdteam.applist.AppListApp.defaultBackGroundColor;
 import static com.wswdteam.applist.AppListApp.defaultFontSize;
 import static com.wswdteam.applist.AppListApp.defaultPlusFontSizeTitle;
 import static com.wswdteam.applist.AppListApp.defaultTextColor;
-import static com.wswdteam.applist.AppListApp.info;
 import static com.wswdteam.applist.AppListApp.sharedPreferences;
-import static com.wswdteam.applist.AppListApp.syslog;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
@@ -55,7 +53,8 @@ public class SettingsActivity extends AppCompatActivity {
         getWindow().getDecorView().setBackgroundColor(defaultBackGroundColor);
 
         TextView iv = findViewById(R.id.infoText);
-        iv.setText(info);
+        //iv.setText(info);
+        iv.setText("");
 
         TextView tv = findViewById(R.id.settingsViewTitle);
         tv.setTextColor(defaultTextColor);
@@ -169,8 +168,7 @@ public class SettingsActivity extends AppCompatActivity {
                 AppListApp.hideKeyboard(this);
             }
         });
-
-        syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
+        //syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
     }
 
 
