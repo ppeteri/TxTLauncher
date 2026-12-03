@@ -26,61 +26,74 @@
             android:id="@+id/applistQuitFrame"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp"
+            android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             tools:ignore="MissingConstraints,UseCompoundDrawables">
 
-            <ImageView
-                android:id="@+id/quitAllAppListButton"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:gravity="center_vertical"
-                android:layout_margin="16dp"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:onClick="closeAppViewButton"
-                android:contentDescription="@string/quit_button_desc"
-                android:orientation="vertical"
-                app:backgroundTint="@android:color/transparent"
-                app:layout_constraintBottom_toBottomOf="@+id/allAppListSearch"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:srcCompat="@drawable/arrow_back" />
-
-            <SearchView
-                android:id="@+id/allAppListSearch"
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:id="@+id/applistQuitButton"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="4"
-                android:layout_margin="16dp"
-                android:background="@android:color/transparent"
-                android:gravity="center_vertical"
-                android:queryHint="@string/search"
-                android:textAlignment="gravity"
-                android:textStyle="bold"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@+id/quitAllAppListButton"
-                app:layout_constraintTop_toTopOf="parent" />
-
-            <ImageView
-                android:id="@+id/settingsButton"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:gravity="center_vertical"
-                android:layout_margin="16dp"
                 android:layout_weight="1"
                 android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:onClick="closeAppViewButton"
+                android:orientation="horizontal"
+                tools:ignore="MissingConstraints,RtlHardcoded,UseCompoundDrawables">
+
+                <ImageView
+                    android:id="@+id/quitAllAppListButton"
+                    android:layout_width="25dp"
+                    android:layout_height="25dp"
+                    android:contentDescription="@string/quit_button_desc"
+                    app:srcCompat="@drawable/quit" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/applistSearchButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="3"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                tools:ignore="MissingConstraints,UseCompoundDrawables">
+
+                <SearchView
+                    android:id="@+id/allAppListSearch"
+                    android:layout_width="match_parent"
+                    android:layout_height="30dp"
+                    android:background="@android:color/transparent"
+                    android:queryHint="@string/search"
+                    tools:ignore="NestedWeights" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/applistSettingsButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
                 android:onClick="startSettingsActivity"
-                android:contentDescription="@string/settings_title"
-                android:orientation="vertical"
-                app:backgroundTint="@android:color/transparent"
-                app:layout_constraintBottom_toBottomOf="@+id/allAppListSearch"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:srcCompat="@drawable/settings" />
+                android:orientation="horizontal"
+                tools:ignore="MissingConstraints,UseCompoundDrawables">
+
+                <ImageView
+                    android:id="@+id/settingsButton"
+                    android:layout_width="25dp"
+                    android:layout_height="25dp"
+                    android:contentDescription="@string/settings_title"
+                    android:scaleType="fitCenter"
+                    app:srcCompat="@drawable/settings" />
+            </LinearLayout>
 
         </LinearLayout>
-
 
         <LinearLayout
             android:id="@+id/applistFrame"

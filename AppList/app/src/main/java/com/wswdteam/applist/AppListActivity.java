@@ -13,6 +13,7 @@ import static com.wswdteam.applist.AppListApp.defaultFontSize;
 import static com.wswdteam.applist.AppListApp.defaultIconColor;
 import static com.wswdteam.applist.AppListApp.defaultLetterColor;
 import static com.wswdteam.applist.AppListApp.defaultPlusFontSize;
+import static com.wswdteam.applist.AppListApp.defaultPlusFontSizeTitle;
 import static com.wswdteam.applist.AppListApp.defaultTextColor;
 import static com.wswdteam.applist.AppListApp.generateAppList;
 import static com.wswdteam.applist.AppListApp.getSettingsMain;
@@ -35,8 +36,12 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.TypedValue;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.AbsListView;
 import android.widget.ArrayAdapter;
@@ -68,7 +73,10 @@ public class AppListActivity extends AppCompatActivity {
     final ArrayList<String> allappListBackup = new ArrayList<>();
     final ArrayList<String> appListBackup = new ArrayList<>();
     final ArrayList<String> appPackListBackup = new ArrayList<>();
-    int defaultIconWidth = 0;
+    int defaultIconWidth = 0;private final Handler clickHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingIntentRunnable;
+    private GestureDetector gestureDetector;
+    private long doubleTapTimeoutMs;
 
 
 
@@ -83,7 +91,34 @@ public class AppListActivity extends AppCompatActivity {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
+
+        gestureDetector = GestureManagerMain.create(this, new GestureManagerMain.Callback() {
+            @Override
+            public void onLeft() {}
+            @Override
+            public void onRight() {}
+            @Override
+            public void onUp() {}
+            @Override
+            public void onDown() {}
+            @Override
+            public void onDoubleTap() {
+                closeApp();
+            }
+            @Override
+            public void onLongPress() {
+                startFavApp();
+            }
+        });
     }
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (gestureDetector != null) {
+            gestureDetector.onTouchEvent(ev);
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
 
 
     //
@@ -92,8 +127,10 @@ public class AppListActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout();
         syslog(getString(R.string.started_activity) + ": "+ this.getClass().getSimpleName());
     }
+
 
 
     //
@@ -102,7 +139,20 @@ public class AppListActivity extends AppCompatActivity {
     @Override
     public void onStop() {
         super.onStop();
+        cancelPendingIntent();
     }
+
+
+
+    //
+    // App lista leállítása
+    //
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        cancelPendingIntent();
+    }
+
 
 
     //
@@ -152,42 +202,6 @@ public class AppListActivity extends AppCompatActivity {
         TextView tv = findViewById(R.id.invisibleText);
         defaultFontSize = tv.getTextSize();
         tv.setVisibility(GONE);
-
-        // vissza gomb szine
-        ImageView imv;
-        imv = findViewById(R.id.quitAllAppListButton);
-        imv.setColorFilter(defaultTextColor);
-
-        @SuppressLint("UseCompatLoadingForDrawables")
-        Drawable appI = getDrawable(R.drawable.arrow_back);
-        if (appI != null) {
-            appI.setBounds(0, 0, (int) defaultFontSize, (int) defaultFontSize);
-            appI.setTint(defaultTextColor);
-            ViewGroup.LayoutParams layoutParams = imv.getLayoutParams();
-            if (defaultIconWidth == 0) {
-                defaultIconWidth = layoutParams.width + (int) defaultPlusFontSize;
-            }
-            layoutParams.width = defaultIconWidth + (int) defaultFontSize;
-            layoutParams.height = defaultIconWidth + (int) defaultFontSize;
-            imv.setLayoutParams(layoutParams);
-        }
-
-        // beállítások gomb szine
-        imv = findViewById(R.id.settingsButton);
-        imv.setColorFilter(defaultTextColor);
-
-        appI = getDrawable(R.drawable.settings);
-        if (appI != null) {
-            appI.setBounds(0, 0, (int) defaultFontSize, (int) defaultFontSize);
-            appI.setTint(defaultTextColor);
-            ViewGroup.LayoutParams layoutParams = imv.getLayoutParams();
-            if (defaultIconWidth == 0) {
-                defaultIconWidth = layoutParams.width + (int) defaultPlusFontSize;
-            }
-            layoutParams.width = defaultIconWidth + (int) defaultFontSize;
-            layoutParams.height = defaultIconWidth + (int) defaultFontSize;
-            imv.setLayoutParams(layoutParams);
-        }
 
         // teljes háttér színe
         ImageView iw = findViewById(R.id.settingsButton);
@@ -354,16 +368,19 @@ public class AppListActivity extends AppCompatActivity {
                     String pkg = allAppData[i][1];
                     String cls = allAppData[i][2];
                     try {
-                        Intent intent = getPackageManager().getLaunchIntentForPackage(pkg);
-                        if (intent != null) {
-                            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                            startActivity(intent);
+                        Intent intent;
+                        Intent intent1 = getPackageManager().getLaunchIntentForPackage(pkg);
+                        if (intent1 != null) {
+                            intent1.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            intent = intent1;
                         } else {
                             Intent intent2 = new Intent();
                             intent2.setClassName(pkg, cls);
                             intent2.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                            startActivity(intent2);
+                            intent = intent2;
                         }
+                        pendingIntentRunnable = () -> startIntent(intent);
+                        clickHandler.postDelayed(pendingIntentRunnable, doubleTapTimeoutMs);
                         startedAndroidApp = true;
                     } catch (Exception e) {
                         systemMessage(getString(R.string.error_startapp));
@@ -373,12 +390,7 @@ public class AppListActivity extends AppCompatActivity {
             }
             if (startedAndroidApp) {
                 if (runAndQuit) {
-                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                        finishAndRemoveTask();
-                        System.exit(0);
-                    }, 2000);
-                //} else {
-                    //this.finish();
+                    new Handler(Looper.getMainLooper()).postDelayed(this::closeApp, 2000);
                 }
             }
 
@@ -445,6 +457,19 @@ public class AppListActivity extends AppCompatActivity {
     }
 
 
+
+    //
+    // app indítás leállítása
+    //
+    private void cancelPendingIntent() {
+        if (pendingIntentRunnable != null) {
+            clickHandler.removeCallbacks(pendingIntentRunnable);
+            pendingIntentRunnable = null;
+        }
+    }
+
+
+
     //
     // beállítások
     //
@@ -455,12 +480,44 @@ public class AppListActivity extends AppCompatActivity {
 
 
     //
+    // kedvencek
+    //
+    public void startFavApp() {
+        startActivity(new Intent(this, FavoritesAddAppActivity.class));
+    }
+
+
+
+    //
+    // app start
+    //
+    public void startIntent(Intent intent) {
+        if (!isFinishing() || !isDestroyed()) {
+            startActivity(intent);
+        }
+    }
+
+
+
+    //
     // App lista kilépés
     //
     public void closeAppViewButton(View view) {
         //this.finish();
+        closeApp();
+    }
+
+
+
+    //
+    // App lista kilépés
+    //
+    public void closeApp() {
+        //this.finish();
+        cancelPendingIntent();
+        finishAffinity();
         finishAndRemoveTask();
-        System.exit(0);
+        //System.exit(0);
     }
 
 }

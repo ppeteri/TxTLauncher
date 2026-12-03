@@ -17,7 +17,9 @@ import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.util.TypedValue;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -32,10 +34,13 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 
+
 //
 // Beállítások nézet
 //
 public class SettingsActivity extends AppCompatActivity {
+    private GestureDetector gestureDetector;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -57,18 +62,50 @@ public class SettingsActivity extends AppCompatActivity {
         iv.setText("");
 
         TextView tv = findViewById(R.id.settingsViewTitle);
-        tv.setTextColor(defaultTextColor);
+        //tv.setTextColor(defaultTextColor);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, AppListApp.defaultFontSize + defaultPlusFontSizeTitle);
         @SuppressLint("UseCompatLoadingForDrawables") Drawable appI = getDrawable(R.drawable.arrow_back);
         if (appI != null) {
             int ts = (int) defaultFontSize + (int) defaultPlusFontSizeTitle;
             appI.setBounds(0, 0, ts, ts);
-            appI.setTint(defaultTextColor);
+            //appI.setTint(defaultTextColor);
             tv.setCompoundDrawables(appI, null, null, null);
             tv.setGravity(Gravity.CENTER_VERTICAL);
             tv.setCompoundDrawables(appI, null, null, null);
         }
+
+        gestureDetector = GestureManagerMain.create(this, new GestureManagerMain.Callback() {
+            @Override
+            public void onLeft() {
+                finish();
+            }
+            @Override
+            public void onRight() {
+                finish();
+            }
+            @Override
+            public void onUp() {}
+            @Override
+            public void onDown() {}
+            @Override
+            public void onDoubleTap() {
+                finish();
+            }
+            @Override
+            public void onLongPress() {
+                finish();
+            }
+        });
     }
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (gestureDetector != null) {
+            gestureDetector.onTouchEvent(ev);
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+
 
 
     //
